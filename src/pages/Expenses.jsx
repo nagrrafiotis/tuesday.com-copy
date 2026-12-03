@@ -277,6 +277,24 @@ export default function Expenses() {
     refetchOnWindowFocus: false,
   });
 
+  // Payment source options = configured sources + any source actually used on records
+  const paymentSourceOptions = React.useMemo(() => {
+    const map = new Map();
+    const add = (v) => {
+      const name = (v || "").trim();
+      if (!name) return;
+      const key = name.toLowerCase();
+      if (!map.has(key)) map.set(key, name);
+    };
+    paymentSources.forEach(ps => add(ps.name));
+    expenses.forEach(e => add(e.payment_source));
+    invoices.forEach(i => add(i.payment_source));
+    return [...map.values()].sort((a, b) => a.localeCompare(b, "el"));
+  }, [paymentSources, expenses, invoices]);
+
+  const sameSource = (value, filter) =>
+    filter === "all" || (value || "").trim().toLowerCase() === filter.toLowerCase();
+
   const deleteInvoiceMutation = useMutation({
     mutationFn: (id) => base44.entities.Invoice.delete(id),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["invoices"] }),
@@ -311,7 +329,7 @@ export default function Expenses() {
       const matchType = filterInvoiceType === "all" || inv.type === filterInvoiceType;
       const matchStatus = filterInvoiceStatus === "all" || inv.status === filterInvoiceStatus || (filterInvoiceStatus === "pending" && !inv.status);
       const matchProject = filterInvoiceProject === "all" || inv.project_id === filterInvoiceProject;
-      const matchPaymentSource = filterInvoicePaymentSource === "all" || inv.payment_source === filterInvoicePaymentSource;
+      const matchPaymentSource = sameSource(inv.payment_source, filterInvoicePaymentSource);
       const matchCategory = filterInvoiceCategory === "all" || inv.category === filterInvoiceCategory;
       const matchSubcategory = filterInvoiceSubcategory === "all" || inv.subcategory === filterInvoiceSubcategory;
       return matchSearch && matchType && matchStatus && matchProject && matchPaymentSource && matchCategory && matchSubcategory;
@@ -419,7 +437,7 @@ export default function Expenses() {
     const matchesProject = projectFilter === "all" || e.project_id === projectFilter;
     const matchesCategory = categoryFilter === "all" || e.category === categoryFilter;
     const matchesPayee = payeeFilter === "all" || e.payee === payeeFilter;
-    const matchesPaymentSource = paymentSourceFilter === "all" || e.payment_source === paymentSourceFilter;
+    const matchesPaymentSource = sameSource(e.payment_source, paymentSourceFilter);
     return matchesSearch && matchesProject && matchesCategory && matchesPayee && matchesPaymentSource;
   }), expSort.field, expSort.direction);
 
@@ -730,7 +748,7 @@ export default function Expenses() {
                   <SearchableSelect value={payeeFilter} onValueChange={setPayeeFilter} placeholder="Payee" triggerClassName="w-[160px]"
                     items={[{ value: "all", label: "All Payees" }, ...contacts.map(c => ({ value: c.name, label: c.name }))]} />
                   <SearchableSelect value={paymentSourceFilter} onValueChange={setPaymentSourceFilter} placeholder="Payment Source" triggerClassName="w-[160px]"
-                    items={[{ value: "all", label: "All Payment Sources" }, ...paymentSources.map(ps => ({ value: ps.name, label: ps.name }))]} />
+                    items={[{ value: "all", label: "All Payment Sources" }, ...paymentSourceOptions.map(name => ({ value: name, label: name }))]} />
                 </div>
               </motion.div>
 
@@ -804,7 +822,7 @@ export default function Expenses() {
                           <SearchableSelect value={filterInvoiceProject} onValueChange={setFilterInvoiceProject} placeholder="Project" triggerClassName="w-[160px]"
                             items={[{ value: "all", label: "All Projects" }, ...projects.map(p => ({ value: p.id, label: p.name }))]} />
                           <SearchableSelect value={filterInvoicePaymentSource} onValueChange={setFilterInvoicePaymentSource} placeholder="Payment Source" triggerClassName="w-[160px]"
-                            items={[{ value: "all", label: "All Sources" }, ...paymentSources.map(ps => ({ value: ps.name, label: ps.name }))]} />
+                            items={[{ value: "all", label: "All Sources" }, ...paymentSourceOptions.map(name => ({ value: name, label: name }))]} />
                           <Select value={filterInvoiceCategory} onValueChange={v => { setFilterInvoiceCategory(v); setFilterInvoiceSubcategory("all"); }}>
                             <SelectTrigger className="w-[160px]"><SelectValue placeholder="Category" /></SelectTrigger>
                             <SelectContent>
